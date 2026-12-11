@@ -1,4 +1,7 @@
 import express from 'express';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Signal Truth scan API.
@@ -11,7 +14,16 @@ import express from 'express';
  */
 
 const app = express();
-const PORT = Number(process.env.PORT ?? 8787);
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const INDEX_FILE = path.join(DIST_DIR, 'index.html');
+
+// When a production build exists (and static serving is not disabled), this
+// process serves the SPA and the API together on one port.
+const SERVE_STATIC =
+  process.env.SERVE_STATIC !== '0' && existsSync(INDEX_FILE);
+const PORT = Number(process.env.PORT ?? (SERVE_STATIC ? 5173 : 8787));
 
 const TARGET_CACHE = new Map();
 
@@ -1101,6 +1113,30 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Unknown API endpoint.' });
 });
 
+if (SERVE_STATIC) {
+  // Hashed assets are immutable; the HTML shell must never be cached.
+  app.use(
+    express.static(DIST_DIR, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    }),
+  );
+
+  // SPA fallback for in-app routes.
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(INDEX_FILE);
+  });
+}
+
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[signal-truth-api] listening on http://0.0.0.0:${PORT}`);
+  console.log(
+    `[signal-truth] listening on http://0.0.0.0:${PORT} (${SERVE_STATIC ? 'app + api' : 'api only'})`,
+  );
 });

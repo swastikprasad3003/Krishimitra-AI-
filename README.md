@@ -20,6 +20,37 @@ npm run dev
 `npm run dev` starts the API and Vite together. `npm run build` produces a production bundle in
 `dist/`, and `npm run typecheck` runs TypeScript in strict mode.
 
+## Deploy
+
+The repository builds to a single Node process that serves both the SPA and the scan API:
+
+```bash
+npm run build     # tsc -b && vite build → dist/
+npm start         # node server/index.mjs → app + api on :5173
+```
+
+`npm run deploy` does both in one step. `server/index.mjs` auto-detects `dist/index.html`
+and switches to app + API mode; set `SERVE_STATIC=0` to run the API alone (as the Vite dev
+proxy expects), and `PORT` to change the listening port.
+
+### Docker / managed hosts
+
+```bash
+docker build -t signal-truth .
+docker run -p 5173:5173 signal-truth
+```
+
+The image is self-contained, so it drops straight onto Render, Railway, Fly.io, Cloud Run or any
+container host — expose port `5173` (or set `PORT`) and point health checks at `/api/health`.
+Hashed assets are served with immutable caching, the HTML shell with `no-cache`, and unknown paths
+fall back to the SPA.
+
+### Static-only hosting caveats
+
+The dashboard calls `/api/scan` and `/api/pulse` at runtime, so a static host (GitHub Pages,
+S3, Netlify without functions) will serve the UI but every scan will fail. Either run the Node
+server, or reimplement `server/index.mjs` as serverless functions.
+
 ## Editing from the browser
 
 In dev mode a **Edit code** button sits in the bottom-right corner. It opens a drawer that lists
