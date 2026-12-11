@@ -145,6 +145,13 @@ export default function ScrollIntro({
     [scanData],
   );
 
+  const posterSrc = useMemo(() => {
+    if (typeof window === 'undefined') return POSTER_SRC;
+    return window.matchMedia?.('(max-width: 820px)').matches
+      ? '/textures/earth/poster-sm.jpg'
+      : POSTER_SRC;
+  }, []);
+
   const quality: Quality = useMemo(() => {
     if (typeof window === 'undefined') return 'high';
     const small = window.matchMedia?.('(max-width: 820px)').matches ?? false;
@@ -274,7 +281,7 @@ export default function ScrollIntro({
 
           <div className="relative mx-auto aspect-square w-full max-w-[440px]">
             <img
-              src={POSTER_SRC}
+              src={posterSrc}
               alt="Static view of Earth centred on Asia, with your estimated network location marked."
               className="h-full w-full rounded-full object-cover"
               width={1600}
@@ -311,6 +318,7 @@ export default function ScrollIntro({
           topicsRef={topicsRef}
           topicsInView={false}
           showBackdrop={false}
+          posterSrc={posterSrc}
           onOpenSecurityGuide={onOpenSecurityGuide}
           onOpenSettings={onOpenSettings}
         />
@@ -334,7 +342,7 @@ export default function ScrollIntro({
       <div className="relative h-[400vh]">
         <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
           <img
-            src={POSTER_SRC}
+            src={posterSrc}
             alt=""
             aria-hidden="true"
             className="absolute inset-0 h-full w-full object-contain transition-opacity duration-700"
@@ -491,6 +499,7 @@ export default function ScrollIntro({
         topicsRef={topicsRef}
         topicsInView={topicsInView}
         showBackdrop
+        posterSrc={posterSrc}
         onOpenSecurityGuide={onOpenSecurityGuide}
         onOpenSettings={onOpenSettings}
       />
@@ -506,6 +515,7 @@ interface TopicsBlockProps {
   topicsRef: React.MutableRefObject<HTMLDivElement | null>;
   topicsInView: boolean;
   showBackdrop: boolean;
+  posterSrc: string;
   onOpenSecurityGuide: () => void;
   onOpenSettings: () => void;
 }
@@ -515,6 +525,7 @@ function TopicsBlock({
   topicsRef,
   topicsInView,
   showBackdrop,
+  posterSrc,
   onOpenSecurityGuide,
   onOpenSettings,
 }: TopicsBlockProps) {
@@ -528,7 +539,7 @@ function TopicsBlock({
           }`}
         >
           <img
-            src={POSTER_SRC}
+            src={posterSrc}
             alt=""
             className="h-full w-full scale-125 object-cover opacity-[0.14] blur-md"
             loading="lazy"

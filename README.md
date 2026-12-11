@@ -124,6 +124,16 @@ container host — expose port `5173` (or set `PORT`) and point health checks at
 Hashed assets are served with immutable caching, the HTML shell with `no-cache`, and unknown paths
 fall back to the SPA. Texture files (~6 MB) ship inside the image, so the intro works offline.
 
+### Build layer (`vite.config.ts`)
+
+The build owns the intro's delivery, not its behaviour:
+
+- `cinematicIntroAssetsPlugin` warns during build/dev if any Earth texture set is missing, caches
+  `/textures/*` for an hour in dev, and injects a tiny inline script that preloads the poster
+  **only when the intro will actually play** (`sessionStorage` check, `try/catch`).
+- `manualChunks` splits long-lived vendor code: `three` (480 kB), `react-vendor` (142 kB) and the
+  intro's own `intro` chunk (55 kB), so a UI deploy does not invalidate Three.js in browser caches.
+
 ### Static-only hosting caveats
 
 The dashboard calls `/api/scan` and `/api/pulse` at runtime, so a static host (GitHub Pages,
