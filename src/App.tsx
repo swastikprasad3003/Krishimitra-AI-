@@ -15,7 +15,7 @@ import {
   Sun,
   UserPlus,
 } from 'lucide-react';
-import CinematicIntro from './components/CinematicIntro';
+import ScrollIntro from './intro/ScrollIntro';
 import EarthRadar3D from './components/EarthRadar3D';
 import GeminiHelpPage from './components/GeminiHelpPage';
 import KnowledgePages from './components/KnowledgePages';
@@ -111,6 +111,7 @@ async function detectBrowserPublicIp(): Promise<string | null> {
 export default function App() {
   const [activePage, setActivePage] = useState<ActivePage>('dashboard');
   const [introSkipped, setIntroSkipped] = useState<boolean>(() => readSessionSkipIntro());
+  const [introComplete, setIntroComplete] = useState(false);
   const [scanData, setScanData] = useState<NetworkScanResult | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [probeLatencies, setProbeLatencies] = useState<ProbeLatency[]>([]);
@@ -122,7 +123,8 @@ export default function App() {
   const scanIdRef = useRef(0);
   const scanAbortRef = useRef<AbortController | null>(null);
   const hasInitializedScanRef = useRef(false);
-  const showIntro = !introSkipped && activePage === 'dashboard';
+  const showIntro = activePage === 'dashboard' && !introSkipped;
+  const introChromeHidden = showIntro && !introComplete;
   const showIntroRef = useRef(showIntro);
   showIntroRef.current = showIntro;
 
@@ -417,24 +419,49 @@ export default function App() {
 
   const rpkiStatus = scanData?.rpkiStatus || 'not checked';
 
-  const navigateToPage = useCallback((page: ActivePage) => {
-    if (page !== 'dashboard') {
-      writeSessionSkipIntro();
-      setIntroSkipped(true);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-    setActivePage(page);
-  }, []);
+  const navigateToPage = useCallback(
+    (page: ActivePage) => {
+      if (page !== 'dashboard') {
+        writeSessionSkipIntro();
+        setIntroSkipped(true);
+        setIntroComplete(true);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        setActivePage(page);
+        return;
+      }
+      setActivePage('dashboard');
+      if (introComplete || introSkipped) {
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById('dashboard-root')
+            ?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
+    },
+    [introComplete, introSkipped],
+  );
 
+  // Skip: drop the intro entirely and land on the dashboard.
   const handleSkipIntro = useCallback(() => {
     writeSessionSkipIntro();
     setIntroSkipped(true);
+    setIntroComplete(true);
     setActivePage('dashboard');
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.requestAnimationFrame(() => {
+      document.getElementById('dashboard-root')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+    });
+  }, []);
+
+  // Natural completion: keep the intro mounted so the page height (and the
+  // user's scroll position) does not jump, but remember the choice.
+  const handleIntroComplete = useCallback(() => {
+    writeSessionSkipIntro();
+    setIntroComplete(true);
   }, []);
 
   const handleScrollToDashboard = useCallback((focusScanner = false) => {
     writeSessionSkipIntro();
+    setIntroComplete(true);
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -452,11 +479,11 @@ export default function App() {
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-[#060911] text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
       {showIntro && (
-        <CinematicIntro
+        <ScrollIntro
           scanData={scanData}
-          onSkipIntro={handleSkipIntro}
-          onOpenDashboard={() => handleScrollToDashboard(false)}
-          onOpenScanner={() => handleScrollToDashboard(true)}
+          onSkip={handleSkipIntro}
+          onComplete={handleIntroComplete}
+          onOpenDashboard={handleScrollToDashboard}
           onOpenKnowledge={() => navigateToPage('knowledge')}
           onOpenSecurityGuide={() => navigateToPage('security-guide')}
           onOpenSettings={() => navigateToPage('settings')}
@@ -471,6 +498,10 @@ export default function App() {
           <div className="h-full w-1/2 bg-cyan-500 animate-pulse" />
         </div>
       )}
+      <div
+        className={introChromeHidden ? 'invisible' : undefined}
+        aria-hidden={introChromeHidden || undefined}
+      >
       {/* Strict 3-Zone Top Bar Contract */}
       <header
         id="dashboard-root"
@@ -622,6 +653,7 @@ export default function App() {
             )}
           </div>
         </div>
+      </div>
       </div>
 
       <main
@@ -1151,7 +1183,19 @@ export default function App() {
             </span>
           </div>
           <p className="text-slate-500 dark:text-slate-400">
-            Earth textures: NASA Visible Earth / Blue Marble via Three.js planet textures. Illustrative hub coordinates compiled from public PeeringDB IXP records and TeleGeography submarine cable landings.
+            Earth textures: NASA Visible Earth / Blue Marble day map, Black Marble night lights and
+            cloud layer, as redistributed by the{' '}
+            <a
+              href="https://github.com/vasturiano/three-globe"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline hover:text-cyan-600 dark:hover:text-cyan-400"
+            >
+              three-globe
+            </a>{' '}
+            example assets (MIT) — rendered here with Three.js. Illustrative hub coordinates compiled
+            from public PeeringDB IXP records and TeleGeography submarine cable landings. Ocean mask
+            and relief map from the same NASA/Blue Marble set.
           </p>
           <p className="text-slate-500 dark:text-slate-400">
             Privacy notice: Auto-detection requests your public IP from ipify and sends it to our server for lookup. Saving a scan stores the scanned IP in your account, and scan details can be sent to the AI assistant when you ask a question. You can delete saved scans anytime in{' '}
